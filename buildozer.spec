@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite
 version = 1.0
 
-requirements = python3,kivy==2.3.0,numpy,tflite-runtime,pillow
+requirements = python3,kivy==2.3.0,numpy==1.26.4,tflite-runtime,pillow
 orientation = portrait
 fullscreen = 0
 
@@ -17,6 +17,7 @@ android.ndk = 25b
 android.archs = arm64-v8a
 android.accept_sdk_license = True
 android.allow_backup = True
+p4a.branch = develop
 
 [buildozer]
 log_level = 2

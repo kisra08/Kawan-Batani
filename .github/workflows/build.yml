@@ -13,10 +13,10 @@ jobs:
       - name: Ambil Kode Proyek (Checkout)
         uses: actions/checkout@v4
 
-      - name: Siapkan Python 3.11
+      - name: Siapkan Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.10'
 
       - name: Instal Dependensi Sistem Linux & Java 17
         run: |
@@ -32,8 +32,8 @@ jobs:
         run: |
           python -m venv ~/venv
           source ~/venv/bin/activate
-          pip install --upgrade pip setuptools wheel
-          pip install buildozer "cython<3.0"
+          pip install "pip<24.1" "setuptools<70.0.0" wheel
+          pip install buildozer==1.5.0 "cython<3.0"
 
       - name: Cache Direktori Buildozer
         uses: actions/cache@v4
@@ -41,7 +41,7 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: ubuntu24-sdktools-buildozer-${{ hashFiles('buildozer.spec') }}
+          key: ubuntu24-p4adev-buildozer-${{ hashFiles('buildozer.spec') }}
 
       - name: Siapkan Android SDK & Build-Tools 34.0.0 (Aidl)
         run: |
