@@ -7,11 +7,33 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Ambil Kode Proyek (Checkout)
         uses: actions/checkout@v4
+
+      - name: Siapkan Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instal Dependensi Sistem Linux & Java 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git ffmpeg libsdl2-dev libsdl2-image-dev \
+            libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev libswscale-dev \
+            libavformat-dev libavcodec-dev zlib1g-dev \
+            autoconf automake libtool pkg-config cmake libffi-dev libssl-dev \
+            openjdk-17-jdk unzip zip
+
+      - name: Siapkan Virtual Environment & Buildozer
+        run: |
+          python -m venv ~/venv
+          source ~/venv/bin/activate
+          pip install --upgrade pip setuptools wheel
+          pip install buildozer "cython<3.0"
 
       - name: Cache Direktori Buildozer
         uses: actions/cache@v4
@@ -19,17 +41,15 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: buildozer-cache-${{ hashFiles('buildozer.spec') }}
+          key: ubuntu24-buildozer-${{ hashFiles('buildozer.spec') }}
 
-      - name: Build APK Android dengan Buildozer Action
-        uses: ArtemSBulgakov/buildozer-action@v1
-        id: buildozer
-        with:
-          command: buildozer -v android debug
-          buildozer_version: stable
+      - name: Compile APK Android dengan Buildozer
+        run: |
+          source ~/venv/bin/activate
+          yes | buildozer -v android debug
 
       - name: Unggah File APK ke GitHub Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: KawanBatani-APK
-          path: ${{ steps.buildozer.outputs.filename }}
+          path: bin/*.apk
