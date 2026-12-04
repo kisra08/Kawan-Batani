@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [ main, master ]
-  workflow_dispatch: # Memungkinkan Mamak menjalankan build secara manual lewat tombol di GitHub
+  workflow_dispatch:
 
 jobs:
   build:
@@ -21,11 +21,10 @@ jobs:
       - name: Instal Dependensi Sistem Linux & Java
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get install -y --no-install-recommends \
             build-essential git ffmpeg libsdl2-dev libsdl2-image-dev \
             libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev libswscale-dev \
-            libavformat-dev libavcodec-dev zlib1g-dev libgstreamer1.0 \
-            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            libavformat-dev libavcodec-dev zlib1g-dev \
             autoconf automake libtool pkg-config cmake libffi-dev libssl-dev \
             openjdk-17-jdk unzip zip cython3
           sudo ln -sf /usr/bin/cython3 /usr/bin/cython
@@ -35,7 +34,7 @@ jobs:
           pip install --upgrade pip
           pip install buildozer "cython<3.0"
 
-      - name: Cache Direktori Buildozer (Mempercepat Build Berikutnya)
+      - name: Cache Direktori Buildozer
         uses: actions/cache@v4
         with:
           path: |
