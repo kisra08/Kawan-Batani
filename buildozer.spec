@@ -6,7 +6,7 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite
 version = 1.0
 
-requirements = python3,kivy==2.3.0,numpy,tflite-runtime,pillow
+requirements = python3==3.11.5,kivy==2.3.0,numpy,tflite-runtime,pillow
 orientation = portrait
 fullscreen = 0
 
