@@ -21,12 +21,12 @@ jobs:
       - name: Instal Dependensi Sistem Linux & Java 17
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          sudo apt-get install -y \
             build-essential git ffmpeg libsdl2-dev libsdl2-image-dev \
             libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev libswscale-dev \
             libavformat-dev libavcodec-dev zlib1g-dev \
-            autoconf automake libtool pkg-config cmake libffi-dev libssl-dev \
-            openjdk-17-jdk unzip zip wget
+            autoconf automake libtool libltdl-dev pkg-config cmake \
+            libffi-dev libssl-dev openjdk-17-jdk unzip zip wget
 
       - name: Siapkan Virtual Environment & Buildozer
         run: |
@@ -41,7 +41,7 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: ubuntu24-p4adev-v3-${{ hashFiles('buildozer.spec') }}
+          key: ubuntu24-p4adev-v4-${{ hashFiles('buildozer.spec') }}
 
       - name: Siapkan Android SDK & Build-Tools 34.0.0 (Aidl)
         run: |
