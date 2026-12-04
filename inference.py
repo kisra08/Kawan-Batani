@@ -1,132 +1,139 @@
-# inference.py
 import os
-import tempfile
-import time
-import cv2
 import numpy as np
+from PIL import Image, ImageOps
 
-from recommendation import CLASS_NAMES
-
+# Impor TFLite Interpreter (mendukung tflite-runtime di Android & tensorflow di PC)
 try:
-    import tensorflow as tf
-    Interpreter = tf.lite.Interpreter
+    import tflite_runtime.interpreter as tflite
 except ImportError:
-    try:
-        from tflite_runtime.interpreter import Interpreter
-    except ImportError:
-        Interpreter = None
+    import tensorflow.lite as tflite
+
+# Urutan kelas sesuai label pelatihan model
+CLASS_NAMES = [
+    "Healthy",
+    "Early_Blight",
+    "Late_Blight",
+    
+]
+
+CLASS_LABELS_ID = {
+    "Potato___Early_blight": "Hawar Daun Awal (Early Blight)",
+    "Potato___Late_blight": "Hawar Daun Akhir (Late Blight)",
+    "Potato___healthy": "Daun Kentang Sehat (Healthy)",
+}
 
 
-class PotatoDiseasePredictor:
-    def __init__(self, model_path, k_clusters=2):
-        self.model_path = model_path
-        self.k_clusters = k_clusters
-        self.interpreter = None
-        self.input_details = None
-        self.output_details = None
-        self.img_height = 224
-        self.img_width = 224
-        self.load_error = None
+def segment_leaf_kmeans(rgb_array: np.ndarray, k: int = 2, max_iter: int = 15, tol: float = 1.0) -> np.ndarray:
+    """
+    Segmentasi daun kentang menggunakan K-Means (k=2) berbasis NumPy murni
+    pada ruang warna RGB skala [0..255] tanpa normalisasi [0..1].
+    """
+    h, w, c = rgb_array.shape
+    pixels = rgb_array.reshape((-1, 3)).astype(np.float32)
 
-        if Interpreter is None:
-            self.load_error = "Library TensorFlow / tflite-runtime belum terpasang."
-            return
+    # Inisialisasi 2 centroid deterministik dari kuantil gelap & terang agar stabil
+    norms = np.mean(pixels, axis=1)
+    c0 = pixels[np.argmin(norms)].copy()
+    c1 = pixels[np.argmax(norms)].copy()
+    centroids = np.vstack([c0, c1])  # Bentuk: (2, 3), rentang [0..255]
 
+    labels = np.zeros(pixels.shape[0], dtype=np.int32)
+
+    for _ in range(max_iter):
+        # Hitung jarak kuadrat Euclidean ke masing-masing centroid
+        dist_0 = np.sum((pixels - centroids[0]) ** 2, axis=1)
+        dist_1 = np.sum((pixels - centroids[1]) ** 2, axis=1)
+        new_labels = (dist_1 < dist_0).astype(np.int32)
+
+        new_centroids = np.zeros_like(centroids)
+        for cluster_idx in range(k):
+            mask = new_labels == cluster_idx
+            if np.any(mask):
+                new_centroids[cluster_idx] = pixels[mask].mean(axis=0)
+            else:
+                new_centroids[cluster_idx] = centroids[cluster_idx]
+
+        shift = np.linalg.norm(new_centroids - centroids)
+        centroids = new_centroids
+        labels = new_labels
+        if shift < tol:
+            break
+
+    # Identifikasi klaster daun berdasarkan dominasi kanal hijau (G - (R + B)/2)
+    greenness = centroids[:, 1] - 0.5 * (centroids[:, 0] + centroids[:, 2])
+    leaf_cluster = int(np.argmax(greenness))
+
+    # Buat mask biner dan pertahankan nilai piksel daun asli pada rentang [0..255]
+    leaf_mask = (labels == leaf_cluster).reshape((h, w, 1))
+    segmented = np.where(leaf_mask, rgb_array, 0).astype(np.float32)
+    return segmented
+
+
+class PotatoLeafClassifier:
+    def __init__(self, model_path: str):
         if not os.path.exists(model_path):
-            self.load_error = f"File model tidak ditemukan di:\n{model_path}"
-            return
+            raise FileNotFoundError(f"File model tidak ditemukan di: {model_path}")
 
-        try:
-            self.interpreter = Interpreter(model_path=model_path)
-            self.interpreter.allocate_tensors()
-            self.input_details = self.interpreter.get_input_details()
-            self.output_details = self.interpreter.get_output_details()
+        self.interpreter = tflite.Interpreter(model_path=model_path)
+        self.interpreter.allocate_tensors()
 
-            shape = self.input_details[0]["shape"]
-            self.img_height = int(shape[1])
-            self.img_width = int(shape[2])
-        except Exception as e:
-            self.load_error = f"Gagal memuat model TFLite:\n{str(e)}"
+        self.input_details = self.interpreter.get_input_details()
+        self.output_details = self.interpreter.get_output_details()
 
-    def preprocess_mode2_kmeans(self, image_path):
+        input_shape = self.input_details[0]["shape"]
+        self.img_height = int(input_shape[1])
+        self.img_width = int(input_shape[2])
+        self.input_dtype = self.input_details[0]["dtype"]
+
+    def preprocess(self, image_path: str) -> tuple[np.ndarray, Image.Image]:
         """
-        Preprocessing sesuai Mode 2 yang terbukti akurat di Google Colab:
-        1. Baca gambar -> konversi ke RGB
-        2. Resize sesuai input model TFLite
-        3. Pertahankan skala [0..255] (tanpa dibagi 255.0)
-        4. Segmentasi K-Means dengan k = 2
+        Membaca gambar dengan Pillow, memperbaiki orientasi EXIF kamera HP,
+        mengubah ukuran sesuai input model, lalu menerapkan segmentasi K-Means [0..255].
         """
-        img_bgr = cv2.imread(image_path)
-        if img_bgr is None:
-            raise ValueError("Gagal membaca file gambar.")
+        with Image.open(image_path) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            img_resized = img.resize((self.img_width, self.img_height), Image.Resampling.BILINEAR)
+            rgb_array = np.asarray(img_resized, dtype=np.float32)
 
-        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-        img_resized = cv2.resize(img_rgb, (self.img_width, self.img_height))
+        segmented_array = segment_leaf_kmeans(rgb_array, k=2)
+        segmented_pil = Image.fromarray(np.clip(segmented_array, 0, 255).astype(np.uint8))
 
-        # K-Means (k = 2) pada ruang warna RGB skala [0..255]
-        pixels = img_resized.reshape((-1, 3)).astype(np.float32)
-        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.2)
-        _, labels, centers = cv2.kmeans(
-            pixels,
-            self.k_clusters,
-            None,
-            criteria,
-            10,
-            cv2.KMEANS_PP_CENTERS
-        )
+        # Susun batch input [1, H, W, 3] tetap pada skala [0..255]
+        input_tensor = np.expand_dims(segmented_array, axis=0).astype(self.input_dtype)
+        return input_tensor, segmented_pil
 
-        segmented_255 = centers[labels.flatten()].reshape(img_resized.shape)
+    def predict(self, image_path: str) -> dict:
+        """
+        Menjalankan inferensi TFLite dan mengembalikan kelas, nama Indonesia,
+        tingkat kepercayaan (%), probabilitas semua kelas, dan gambar hasil segmentasi.
+        """
+        input_tensor, segmented_pil = self.preprocess(image_path)
 
-        # Simpan visualisasi hasil segmentasi K-Means untuk ditampilkan di UI
-        seg_uint8 = np.clip(segmented_255, 0, 255).astype(np.uint8)
-        seg_path = os.path.join(
-            tempfile.gettempdir(), f"kmeans_mode2_{int(time.time())}.png"
-        )
-        cv2.imwrite(seg_path, cv2.cvtColor(seg_uint8, cv2.COLOR_RGB2BGR))
-
-        return segmented_255, seg_path
-
-    def predict(self, image_path):
-        """Menjalankan inferensi TFLite dan mengembalikan dictionary hasil."""
-        if self.load_error:
-            raise RuntimeError(self.load_error)
-
-        segmented_255, seg_path = self.preprocess_mode2_kmeans(image_path)
-
-        input_dtype = self.input_details[0]["dtype"]
-        input_tensor = np.clip(segmented_255, 0, 255).astype(input_dtype)
-        input_data = np.expand_dims(input_tensor, axis=0)
-
-        self.interpreter.set_tensor(self.input_details[0]["index"], input_data)
+        self.interpreter.set_tensor(self.input_details[0]["index"], input_tensor)
         self.interpreter.invoke()
-        output_data = self.interpreter.get_tensor(self.output_details[0]["index"])[0]
 
-        if output_data.dtype == np.uint8:
-            scale, zero_point = self.output_details[0]["quantization"]
-            probabilities = scale * (output_data.astype(np.float32) - zero_point)
+        raw_output = self.interpreter.get_tensor(self.output_details[0]["index"])[0]
+
+        # Terapkan softmax jika output model berupa logits (belum berjumlah ~1.0)
+        if not np.isclose(np.sum(raw_output), 1.0, atol=1e-2) or np.any(raw_output < 0):
+            exp_scores = np.exp(raw_output - np.max(raw_output))
+            probs = exp_scores / np.sum(exp_scores)
         else:
-            probabilities = output_data.astype(np.float32)
+            probs = raw_output
 
-        # Terapkan softmax jika output masih berupa logits mentah
-        if not np.isclose(np.sum(probabilities), 1.0, atol=0.05) or np.min(probabilities) < 0.0:
-            exp_scores = np.exp(probabilities - np.max(probabilities))
-            probabilities = exp_scores / np.sum(exp_scores)
+        pred_idx = int(np.argmax(probs))
+        raw_label = CLASS_NAMES[pred_idx]
+        confidence = float(probs[pred_idx]) * 100.0
 
-        best_idx = int(np.argmax(probabilities))
-        confidence = float(probabilities[best_idx]) * 100.0
-        label = (
-            CLASS_NAMES[best_idx]
-            if best_idx < len(CLASS_NAMES)
-            else f"Kelas #{best_idx}"
-        )
-
-        print("=== HASIL PREDIKSI (MODE 2: RGB [0..255] + K-MEANS K=2) ===")
-        for name, score in zip(CLASS_NAMES, probabilities * 100.0):
-            print(f"  {name}: {score:.2f}%")
+        all_probs = {
+            CLASS_LABELS_ID[CLASS_NAMES[i]]: round(float(probs[i]) * 100.0, 2)
+            for i in range(len(CLASS_NAMES))
+        }
 
         return {
-            "label": label,
-            "confidence": confidence,
-            "segmented_path": seg_path,
-            "all_scores": list(zip(CLASS_NAMES, probabilities * 100.0))
+            "raw_label": raw_label,
+            "label": CLASS_LABELS_ID[raw_label],
+            "confidence": round(confidence, 2),
+            "probabilities": all_probs,
+            "segmented_image": segmented_pil,
         }
