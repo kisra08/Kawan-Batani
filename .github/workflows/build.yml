@@ -26,7 +26,7 @@ jobs:
             libsdl2-mixer-dev libsdl2-ttf-dev libportmidi-dev libswscale-dev \
             libavformat-dev libavcodec-dev zlib1g-dev \
             autoconf automake libtool pkg-config cmake libffi-dev libssl-dev \
-            openjdk-17-jdk unzip zip
+            openjdk-17-jdk unzip zip wget
 
       - name: Siapkan Virtual Environment & Buildozer
         run: |
@@ -35,26 +35,26 @@ jobs:
           pip install --upgrade pip setuptools wheel
           pip install buildozer "cython<3.0"
 
-      - name: Pasang Android Build-Tools 34.0.0 (Untuk Aidl)
-        run: |
-          mkdir -p ~/.buildozer/android/platform
-          if [ ! -d ~/.buildozer/android/platform/android-sdk ]; then
-            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
-            unzip -q cmdtools.zip -d ~/.buildozer/android/platform/android-sdk
-            mkdir -p ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest
-            mv ~/.buildozer/android/platform/android-sdk/cmdline-tools/* ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/ || true
-            rm cmdtools.zip
-          fi
-          yes | ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-33" "build-tools;34.0.0"
-
       - name: Cache Direktori Buildozer
         uses: actions/cache@v4
         with:
           path: |
             .buildozer
             ~/.buildozer
-          key: ubuntu24-bt34-buildozer-${{ hashFiles('buildozer.spec') }}
+          key: ubuntu24-sdktools-buildozer-${{ hashFiles('buildozer.spec') }}
+
+      - name: Siapkan Android SDK & Build-Tools 34.0.0 (Aidl)
+        run: |
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          if [ ! -f "$SDK_DIR/tools/bin/sdkmanager" ]; then
+            rm -rf "$SDK_DIR"
+            mkdir -p "$SDK_DIR"
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip -O cmdtools.zip
+            unzip -q cmdtools.zip -d "$SDK_DIR"
+            rm cmdtools.zip
+          fi
+          yes | "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses || true
+          "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-33" "build-tools;34.0.0"
 
       - name: Compile APK Android dengan Buildozer
         run: |
