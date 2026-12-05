@@ -7,8 +7,8 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite,txt,json
 version = 0.1
 
-# Menggunakan kombinasi Python 3.11.5, Kivy 2.3.1, dan NumPy v1.26.4 yang sudah di-patch di p4a release-2024.01.21
-requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.1,numpy==v1.26.4,pillow,pyjnius
+# Seluruh versi paket dibiarkan mengikuti bawaan rilis stabil p4a release-2024.01.21
+requirements = python3,kivy==2.3.0,numpy,pillow,pyjnius
 
 orientation = portrait
 fullscreen = 0
@@ -26,7 +26,7 @@ android.add_aapt_options = --no-compress .tflite
 android.accept_sdk_license = True
 android.enable_androidx = True
 
-# Kunci branch python-for-android ke rilis stabil yang memiliki patch NumPy + NDK r25b
+# Kunci ke rilis stabil p4a yang sudah menyertakan patch NumPy 1.26.2 + Kivy 2.3.0 + NDK r25b
 p4a.branch = release-2024.01.21
 
 android.release_artifact = apk
