@@ -7,8 +7,8 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite,txt,json
 version = 0.1
 
-# Python 3.11.5 & Kivy 2.3.1 dikunci; numpy, pillow, pyjnius memakai recipe bawaan p4a
-requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.1,numpy,pillow,pyjnius
+# Python 3.11.5, Kivy 2.3.1, dan NumPy tag v1.25.2 (kompatibel 100% dengan NDK r25b)
+requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.1,numpy==v1.25.2,pillow,pyjnius
 
 orientation = portrait
 fullscreen = 0
