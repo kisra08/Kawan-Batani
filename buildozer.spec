@@ -19,7 +19,7 @@ source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite,txt,json
 version = 0.1
 
 # Daftar library Python (menggunakan recipe bawaan p4a yang paling stabil untuk Android)
-requirements = python3,kivy==2.3.0,numpy,pillow,pyjnius
+requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,numpy,pillow,pyjnius
 
 # Orientasi layar aplikasi (portrait / landscape / all)
 orientation = portrait
