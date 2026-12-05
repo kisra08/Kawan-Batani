@@ -1,67 +1,67 @@
 [app]
 
-# Judul aplikasi
+# Judul aplikasi yang muncul di HP
 title = Kawan Batani
 
-# Nama package (huruf kecil, tanpa spasi)
+# Nama package unik (huruf kecil semua, tanpa spasi/tanda hubung)
 package.name = kawanbatani
 
 # Domain package
 package.domain = org.kawanbatani
 
-# Direktori sumber kode utama (lokasi main.py)
+# Folder tempat file main.py berada
 source.dir = .
 
-# Ekstensi file yang disertakan ke dalam APK (pastikan .tflite ikut terbawa)
+# Jenis file yang wajib ikut dibungkus ke dalam APK (termasuk model .tflite)
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite,txt,json
 
 # Versi aplikasi
 version = 0.1
 
-# Daftar library Python (versi dikunci agar stabil & tflite-runtime diganti pyjnius)
-requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.0,numpy==1.26.4,pillow==10.3.0,pyjnius
+# Daftar library Python (menggunakan recipe bawaan p4a yang paling stabil untuk Android)
+requirements = python3,kivy==2.3.0,numpy,pillow,pyjnius
 
-# Orientasi layar (portrait / landscape / all)
+# Orientasi layar aplikasi (portrait / landscape / all)
 orientation = portrait
 
-# Mode layar penuh (0 = tidak fullscreen / status bar terlihat, 1 = fullscreen)
+# Mode layar penuh (0 = status bar baterai/jam tetap terlihat, 1 = layar penuh penuh)
 fullscreen = 0
 
-# Izin akses Android (Kamera & Penyimpanan untuk baca galeri/foto daun)
+# Izin akses HP Android (Kamera & Penyimpanan foto galeri)
 android.permissions = CAMERA,READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,READ_MEDIA_IMAGES
 
-# API Level Android
+# Target & batas minimum versi Android
 android.api = 33
 android.minapi = 24
 android.ndk_api = 24
 
-# Arsitektur CPU target (arm64-v8a untuk HP Android modern)
+# Arsitektur prosesor target (arm64-v8a adalah standar seluruh HP Android modern)
 android.archs = arm64-v8a
 
-# Dependensi Gradle Android untuk TensorFlow Lite Native (pengganti tflite-runtime)
+# Library TensorFlow Lite Native Android (pengganti tflite-runtime agar ringan & anti gagal build)
 android.gradle_dependencies = org.tensorflow:tensorflow-lite:2.14.0
 
-# Mencegah file .tflite dikompresi di dalam APK agar bisa langsung dibaca oleh Interpreter
+# Wajib agar file model .tflite tidak dikompresi saat dibungkus ke APK sehingga bisa langsung dibaca
 android.add_aapt_options = --no-compress .tflite
 
-# Menerima lisensi SDK secara otomatis saat build di GitHub Actions
+# Otomatis menyetujui semua lisensi Android SDK di GitHub Actions
 android.accept_sdk_license = True
 
-# Mengaktifkan AndroidX (dibutuhkan oleh library modern & Gradle)
+# Mengaktifkan AndroidX untuk kompatibilitas Gradle modern
 android.enable_androidx = True
 
-# Format output build (apk untuk instalasi langsung, aab untuk Play Store)
+# Format hasil build (apk untuk langsung diinstal di HP)
 android.release_artifact = apk
 android.debug_artifact = apk
 
-# Level log saat build (2 = tampilkan detail lengkap)
+# Menampilkan detail log saat build berjalan
 log_level = 2
 
-# Peringatan jika dijalankan sebagai root (0 = jangan tampilkan peringatan)
+# Nonaktifkan peringatan saat build dijalankan sebagai root di container/CI
 warn_on_root = 0
 
 [buildozer]
 
-# Direktori penyimpanan cache build
+# Lokasi folder kerja sementara dan folder output hasil APK
 build_dir = ./.buildozer
 bin_dir = ./bin
