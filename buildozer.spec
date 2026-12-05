@@ -7,8 +7,8 @@ source.dir = .
 source.include_exts = py,png,jpg,jpeg,kv,atlas,tflite,txt,json
 version = 0.1
 
-# Python 3.11.5, Kivy 2.3.1, dan NumPy tag v1.25.2 (kompatibel 100% dengan NDK r25b)
-requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.1,numpy==v1.25.2,pillow,pyjnius
+# Menggunakan kombinasi Python 3.11.5, Kivy 2.3.1, dan NumPy v1.26.4 yang sudah di-patch di p4a release-2024.01.21
+requirements = python3==3.11.5,hostpython3==3.11.5,kivy==2.3.1,numpy==v1.26.4,pillow,pyjnius
 
 orientation = portrait
 fullscreen = 0
@@ -25,6 +25,9 @@ android.gradle_dependencies = org.tensorflow:tensorflow-lite:2.14.0
 android.add_aapt_options = --no-compress .tflite
 android.accept_sdk_license = True
 android.enable_androidx = True
+
+# Kunci branch python-for-android ke rilis stabil yang memiliki patch NumPy + NDK r25b
+p4a.branch = release-2024.01.21
 
 android.release_artifact = apk
 android.debug_artifact = apk
